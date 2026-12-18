@@ -37,20 +37,36 @@ public static partial class I18N
 
     private static readonly Dictionary<string, Dictionary<string, string>> Translations = [];
 
+    private static volatile NumberFormatInfo? _numberFormat;
+
+    private static NumberFormatInfo GetNumberFormat()
+    {
+        string decimalSeparator = DecimalSeparator;
+        string thousandsSeparator = ThousandsSeparator;
+        var format = _numberFormat;
+        if (format != null && format.NumberDecimalSeparator == decimalSeparator &&
+            format.NumberGroupSeparator == thousandsSeparator) {
+            return format;
+        }
+
+        // Publish a read-only snapshot so other threads can format safely while
+        // the user changes either separator in the settings.
+        format = NumberFormatInfo.ReadOnly(new NumberFormatInfo() {
+            NegativeSign           = "-",
+            NumberDecimalSeparator = decimalSeparator,
+            NumberGroupSeparator   = thousandsSeparator,
+            NumberGroupSizes       = [3]
+        });
+        _numberFormat = format;
+        return format;
+    }
+
     /// <summary>
     /// Formats a number with the configured decimal separator.
     /// </summary>
     public static string FormatNumber(int number)
     {
-        return number.ToString(
-            "N0",
-            new NumberFormatInfo() {
-                NegativeSign           = "-",
-                NumberDecimalSeparator = DecimalSeparator,
-                NumberGroupSeparator   = ThousandsSeparator,
-                NumberGroupSizes       = [3]
-            }
-        );
+        return number.ToString("N0", GetNumberFormat());
     }
 
     /// <summary>
@@ -58,15 +74,7 @@ public static partial class I18N
     /// </summary>
     public static string FormatNumber(uint number)
     {
-        return number.ToString(
-            "N0",
-            new NumberFormatInfo() {
-                NegativeSign           = "-",
-                NumberDecimalSeparator = DecimalSeparator,
-                NumberGroupSeparator   = ThousandsSeparator,
-                NumberGroupSizes       = [3]
-            }
-        );
+        return number.ToString("N0", GetNumberFormat());
     }
 
     /// <summary>
@@ -74,15 +82,7 @@ public static partial class I18N
     /// </summary>
     public static string FormatNumber(float number)
     {
-        return number.ToString(
-            "0.0",
-            new NumberFormatInfo() {
-                NegativeSign           = "-",
-                NumberDecimalSeparator = DecimalSeparator,
-                NumberGroupSeparator   = ThousandsSeparator,
-                NumberGroupSizes       = [3]
-            }
-        );
+        return number.ToString("0.0", GetNumberFormat());
     }
 
     /// <summary>

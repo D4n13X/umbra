@@ -1,6 +1,5 @@
 ﻿
 using Lumina.Misc;
-using System.Collections.Immutable;
 using Umbra.AuxBar;
 
 namespace Umbra.Widgets.System;
@@ -15,6 +14,7 @@ internal sealed partial class WidgetManager : IDisposable
     private readonly Dictionary<string, Type>          _widgetTypes                = [];
     private readonly Dictionary<string, WidgetInfo>    _widgetInfos                = [];
     private readonly Dictionary<string, ToolbarWidget> _instances                  = [];
+    private volatile ToolbarWidget[]                   _instanceSnapshot           = [];
     private readonly HashSet<Node>                     _subscribedQuickAccessNodes = [];
 
     private Toolbar            Toolbar   { get; }
@@ -81,7 +81,10 @@ internal sealed partial class WidgetManager : IDisposable
         foreach (var handler in ActiveProfileChanged?.GetInvocationList() ?? [])
             ActiveProfileChanged -= (Action<string>)handler;
 
-        _instances.Clear();
+        lock (_instances) {
+            _instances.Clear();
+            _instanceSnapshot = [];
+        }
         _widgetState.Clear();
         _widgetProfiles.Clear();
         _widgetTypes.Clear();
@@ -181,7 +184,10 @@ internal sealed partial class WidgetManager : IDisposable
             widget.OpenPopup        += OpenPopup;
             widget.OpenPopupDelayed += OpenPopupIfAnyIsOpen;
 
-            _instances[widget.Id] = widget;
+            lock (_instances) {
+                _instances[widget.Id] = widget;
+                _instanceSnapshot = _instances.Values.ToArray();
+            }
 
             if (EnableQuickSettingAccess && _subscribedQuickAccessNodes.Add(widget.Node)) {
                 widget.Node.OnRightClick += InvokeInstanceQuickSettings;
@@ -220,6 +226,7 @@ internal sealed partial class WidgetManager : IDisposable
 
         lock (_instances) {
             _instances.Remove(guid);
+            _instanceSnapshot = _instances.Values.ToArray();
         }
 
         lock (_widgetState) {
@@ -310,7 +317,8 @@ internal sealed partial class WidgetManager : IDisposable
             return;
         }
 
-        foreach (var widget in _instances.Values.ToImmutableArray()) {
+        // The snapshot changes only when widgets are added or removed.
+        foreach (var widget in _instanceSnapshot) {
             if (widget.Node.ParentNode is null) continue;
 
             string panelId = widget.Node.ParentNode!.Id!;

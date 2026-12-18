@@ -8,6 +8,7 @@ internal sealed partial class CurrenciesWidget
 {
     private                 Dictionary<uint, Currency> DefaultCurrencies { get; } = [];
     private static readonly Dictionary<uint, int>      GcSealsCap = [];
+    private uint? _limitedTomestoneId;
 
     private const uint ItemIdGil                  = 1;
     private const uint ItemIdMgp                  = 29;
@@ -47,6 +48,7 @@ internal sealed partial class CurrenciesWidget
 
         var limitedTomestone    = GetLimitedTomestoneItem();
         var nonLimitedTomestone = GetNonLimitedTomestoneItem();
+        _limitedTomestoneId = limitedTomestone?.Item.RowId;
         if (limitedTomestone != null) DefaultCurrencies.Add(limitedTomestone.Value.Item.RowId, CreateCurrencyFromTomestone(limitedTomestone.Value, Group.Tomestones)!);
         if (nonLimitedTomestone != null) DefaultCurrencies.Add(nonLimitedTomestone.Value.Item.RowId, CreateCurrencyFromTomestone(nonLimitedTomestone.Value, Group.Tomestones)!);
 
@@ -79,8 +81,8 @@ internal sealed partial class CurrenciesWidget
     {
         var itemId = currency.Id;
 
-        var item = DataManager.GetExcelSheet<Item>().FindRow(itemId);
-        if (item == null) return;
+        // Currency objects are created only after the static Item row is found.
+        // Live counts and caps can change independently of that game data.
 
         if (itemId is ItemIdMaelstrom or ItemIdTwinAdder or ItemIdImmortalFlames) {
             currency.Capacity = (uint)GcSealsCap[PlayerState.Instance()->GetGrandCompanyRank()];
@@ -161,6 +163,6 @@ internal sealed partial class CurrenciesWidget
 
     private bool IsLimitedTomestone(Currency currency)
     {
-        return currency.Id == GetLimitedTomestoneItem()?.Item.RowId;
+        return currency.Id == _limitedTomestoneId;
     }
 }

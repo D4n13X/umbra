@@ -73,7 +73,10 @@ internal partial class WidgetManager
             }
         }
 
-        _instances.Clear();
+        lock (_instances) {
+            _instances.Clear();
+            _instanceSnapshot = [];
+        }
         _widgetState.Clear();
         
         if (string.IsNullOrEmpty(WidgetConfigData)) {
